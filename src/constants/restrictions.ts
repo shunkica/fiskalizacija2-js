@@ -534,6 +534,120 @@ export const RESTRICTIONS: { [key: string]: RestrictionType } = {
     izvjestavanje_greska: {
         type: "string",
         enumeration: ["S001", "S002", "S003", "S004", "S005", "S006", "S007", "S008", "S009", "S010", "S011", "S012"]
+    },
+    // Fiskalizacija 1 (CIS, f73 shema)
+    f1_uuid: {
+        type: "string",
+        regex: /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/
+    },
+    f1_datumVrijeme: {
+        type: "string",
+        regex: /^[0-9]{2}\.[0-9]{2}\.[1-2][0-9]{3}T[0-9]{2}:[0-9]{2}:[0-9]{2}$/
+    },
+    f1_oib: {
+        type: "string",
+        regex: /^\d{11}$/
+    },
+    f1_iznos: {
+        type: "string",
+        regex: /^[+-]?[0-9]{1,15}\.[0-9]{2}$/
+    },
+    f1_stopa: {
+        type: "string",
+        regex: /^[+-]?[0-9]{1,3}\.[0-9]{2}$/
+    },
+    f1_oznakaSlijednosti: {
+        type: "string",
+        enumeration: ["P", "N"]
+    },
+    f1_nacinPlacanja: {
+        type: "string",
+        enumeration: ["G", "K", "T", "O"]
+    },
+    f1_brOznRac: {
+        type: "string",
+        regex: /^\d{1,20}$/
+    },
+    f1_oznPosPr: {
+        type: "string",
+        regex: /^[0-9a-zA-Z]{1,20}$/
+    },
+    f1_oznNapUr: {
+        type: "string",
+        regex: /^\d{1,20}$/
+    },
+    f1_zastKod: {
+        type: "string",
+        regex: /^[a-f0-9]{32}$/
+    },
+    f1_naziv: {
+        type: "string",
+        minLength: 1,
+        maxLength: 100
+    },
+    f1_paragonBrRac: {
+        type: "string",
+        minLength: 1,
+        maxLength: 100
+    },
+    f1_specNamj: {
+        type: "string",
+        minLength: 1,
+        maxLength: 1000
+    },
+    f1_idPorukeOdgovor: {
+        type: "string",
+        maxLength: 36
+    },
+    f1_sifraGreske: {
+        // sXXX za greške obrade, vXXX za rezultate provjere računa (v100 = poruka je ispravna)
+        type: "string",
+        regex: /^[sv][0-9]{3}$/
+    },
+    f1_porukaGreske: {
+        type: "string",
+        maxLength: 500
+    },
+    f1_sifraPoruke: {
+        type: "string",
+        regex: /^p[0-9]{3}$/
+    },
+    f1_poruka: {
+        type: "string",
+        maxLength: 500
+    },
+    f1_oibPromjena: {
+        type: "string",
+        regex: /^(\d{11})?$/
+    },
+    f1_datum: {
+        type: "string",
+        regex: /^[0-9]{2}\.[0-9]{2}\.[1-2][0-9]{3}$/
+    },
+    f1_vrijeme: {
+        type: "string",
+        regex: /^([01][0-9]:[0-5][0-9]|2[0-3]:[0-5][0-9]|24:00)$/
+    },
+    f1_danUTjednu: {
+        type: "string",
+        enumeration: ["1", "2", "3", "4", "5", "6", "7", "8"]
+    },
+    f1_parNepar: {
+        type: "string",
+        enumeration: ["P", "N"]
+    },
+    f1_dioDvokratnog: {
+        type: "string",
+        enumeration: ["1", "2"]
+    },
+    f1_vrstaRadnogVremena: {
+        type: "string",
+        enumeration: ["REDOVNO", "IZNIMKE", "SVE"]
+    },
+    f1_napomena: {
+        type: "string",
+        minLength: 1,
+        maxLength: 200
     }
 };
 

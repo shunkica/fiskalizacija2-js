@@ -2,7 +2,8 @@ export const FISK_NS = {
     soapenv: "http://schemas.xmlsoap.org/soap/envelope/",
     ds: "http://www.w3.org/2000/09/xmldsig#",
     efis: "http://www.porezna-uprava.gov.hr/fin/2024/types/eFiskalizacija",
-    eizv: "http://www.porezna-uprava.gov.hr/fin/2024/types/eIzvjestavanje"
+    eizv: "http://www.porezna-uprava.gov.hr/fin/2024/types/eIzvjestavanje",
+    f73: "http://www.apis-it.hr/fin/2012/types/f73"
 };
 
 export const getFiskNsPrefix = (namespaceUri: string): string => {
@@ -15,6 +16,8 @@ export const getFiskNsPrefix = (namespaceUri: string): string => {
             return "efis";
         case FISK_NS.eizv:
             return "eizv";
+        case FISK_NS.f73:
+            return "f73";
         default:
             throw new Error(`FISK_NS.getPrefix: Unknown namespace URI: ${namespaceUri}`);
     }

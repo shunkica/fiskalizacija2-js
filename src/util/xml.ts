@@ -205,6 +205,19 @@ export function xmlEscape(val: string): string {
     return val.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 
+export function generateSoapEnvelope(body: string, withXmlDec: boolean = true): string {
+    let res = "";
+    if (withXmlDec) {
+        res += '<?xml version="1.0" encoding="UTF-8"?>';
+    }
+    res += '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">';
+    res += "<soap:Body>";
+    res += body;
+    res += "</soap:Body>";
+    res += "</soap:Envelope>";
+    return res;
+}
+
 export function usingXmlDocument<T>(doc: string | Uint8Array | XmlDocument, fn: (r: XmlDocument) => T): T {
     if (!doc) {
         throw new Error("XML document is required for processing");

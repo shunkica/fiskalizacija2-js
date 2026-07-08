@@ -1,8 +1,8 @@
 import { pemToDer, SignedXml } from "xml-crypto";
 import { Sha256 } from "xml-crypto/lib/hash-algorithms.js";
 import type { SigningOptions } from "../types";
-import { randomUUID } from "node:crypto";
-import { usingXmlDocument } from "./xml";
+import { randomUUID, X509Certificate } from "node:crypto";
+import { usingXmlDocument, xmlEscape } from "./xml";
 import type { XmlElement } from "libxml2-wasm";
 import { FISK_NS } from "../constants/const";
 import { extractPemCertificate, extractPemPrivateKey } from "./cert";
@@ -96,6 +96,63 @@ export class XmlSigner {
         });
 
         return sig.getSignedXml();
+    }
+
+    /**
+     * Sign a Fiskalizacija 1 (CIS, f73) request XML document.
+     * Uses RSA-SHA256 with SHA256 digest and a KeyInfo containing the certificate,
+     * subject name and issuer serial, as required by the Fiskalizacija 1
+     * technical specification v2.7 (RSA-SHA1 is rejected by the test environment
+     * since 01.07.2026 and by production from 01.01.2027).
+     * @param xml - The XML string to sign (e.g. RacunZahtjev)
+     * @param referenceURI - the value of the Id attribute to sign
+     * @returns The signed XML string
+     */
+    signFiskalizacija1Request(xml: string, referenceURI: string): string {
+        const sig = new SignedXml({
+            publicCert: this.options.publicCert,
+            privateKey: this.options.privateKey,
+            signatureAlgorithm: "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256",
+            canonicalizationAlgorithm: "http://www.w3.org/2001/10/xml-exc-c14n#",
+            getKeyInfoContent: () => this.getFiskalizacija1KeyInfoContent()
+        });
+
+        sig.addReference({
+            xpath: `//*[@Id='${referenceURI}']`,
+            digestAlgorithm: "http://www.w3.org/2001/04/xmlenc#sha256",
+            transforms: ["http://www.w3.org/2000/09/xmldsig#enveloped-signature", "http://www.w3.org/2001/10/xml-exc-c14n#"]
+        });
+
+        sig.computeSignature(xml, {
+            location: {
+                reference: "/*",
+                action: "append"
+            }
+        });
+
+        return sig.getSignedXml();
+    }
+
+    private getFiskalizacija1KeyInfoContent(): string {
+        let pem = this.options.publicCert;
+        if (Buffer.isBuffer(pem)) {
+            pem = pem.toString("utf8");
+        }
+        const cert = new X509Certificate(pem);
+        // Node vraća subject/issuer kao višelinijski zapis (C, O, ..., CN); RFC 2253 je obrnuti redoslijed
+        const toRfc2253 = (name: string) => name.split("\n").reverse().join(",");
+        const certB64 = pem.replace(/-----(BEGIN|END) CERTIFICATE-----/g, "").replace(/\s+/g, "");
+        const serialNumber = BigInt(`0x${cert.serialNumber}`).toString(10);
+        let res = "";
+        res += "<X509Data>";
+        res += `<X509Certificate>${certB64}</X509Certificate>`;
+        res += `<X509SubjectName>${xmlEscape(toRfc2253(cert.subject))}</X509SubjectName>`;
+        res += "<X509IssuerSerial>";
+        res += `<X509IssuerName>${xmlEscape(toRfc2253(cert.issuer))}</X509IssuerName>`;
+        res += `<X509SerialNumber>${serialNumber}</X509SerialNumber>`;
+        res += "</X509IssuerSerial>";
+        res += "</X509Data>";
+        return res;
     }
 
     static isValidSignature(signedXml: string | Buffer): boolean;

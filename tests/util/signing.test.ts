@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { XmlDocument } from "libxml2-wasm";
 import { XmlSigner } from "../../src/util/signing";
+import { F1RacunZahtjev } from "../../src/models/fiskalizacija1";
+import { generateSoapEnvelope } from "../../src/util/xml";
 import { XmlTestProvider } from "../fixtures/XmlTestProvider";
 import * as fs from "node:fs";
 
@@ -253,6 +255,56 @@ describe("XmlSigner", () => {
                 `<ds:SignatureValue>${invalidSignatureValue}</ds:SignatureValue>`
             );
             expect(XmlSigner.isValidSignature(invalidSignedXml, mockPublicCert)).toBe(false);
+        });
+    });
+
+    describe("signFiskalizacija1Request", () => {
+        const signer = new XmlSigner({
+            privateKey: mockPrivateKey,
+            publicCert: mockPublicCert
+        });
+        const zahtjev = new F1RacunZahtjev(XmlTestProvider.mockF1RacunZahtjev("12345678903", "e4d909c290d0fb1ca068ffaddf22cbd0"));
+        const signedXml = signer.signFiskalizacija1Request(zahtjev.toXmlString(), zahtjev._id);
+
+        it("should use RSA-SHA256 signature and SHA256 digest algorithms", () => {
+            expect(signedXml).toContain('Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"');
+            expect(signedXml).toContain('Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"');
+            expect(signedXml).toContain('Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"');
+            expect(signedXml).toContain("http://www.w3.org/2000/09/xmldsig#enveloped-signature");
+        });
+
+        it("should reference the Id attribute of the request", () => {
+            expect(signedXml).toContain(`<Reference URI="#${zahtjev._id}">`);
+        });
+
+        it("should include certificate, subject name and issuer serial in KeyInfo", () => {
+            expect(signedXml).toContain("<X509Certificate>");
+            expect(signedXml).toContain("<X509SubjectName>");
+            expect(signedXml).toContain("<X509IssuerSerial>");
+            expect(signedXml).toContain("<X509IssuerName>");
+            expect(signedXml).toMatch(/<X509SerialNumber>\d+<\/X509SerialNumber>/);
+        });
+
+        it("should append the signature inside the RacunZahtjev element", () => {
+            const doc = XmlDocument.fromString(signedXml);
+            try {
+                const signature = doc.get("/f73:RacunZahtjev/ds:Signature", {
+                    f73: "http://www.apis-it.hr/fin/2012/types/f73",
+                    ds: "http://www.w3.org/2000/09/xmldsig#"
+                });
+                expect(signature).not.toBeNull();
+            } finally {
+                doc.dispose();
+            }
+        });
+
+        it("should produce a valid signature", () => {
+            expect(XmlSigner.isValidSignature(signedXml)).toBe(true);
+        });
+
+        it("should produce a valid signature when wrapped in a SOAP envelope", () => {
+            const soap = generateSoapEnvelope(signedXml);
+            expect(XmlSigner.isValidSignature(soap)).toBe(true);
         });
     });
 });

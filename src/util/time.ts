@@ -1,3 +1,19 @@
+import { DateTime } from "luxon";
+
+/**
+ * Formatira datum u Fiskalizacija 1 format dd.MM.yyyyTHH:mm:ss (hrvatsko lokalno vrijeme)
+ */
+export function toF1DateTimeString(date: Date): string {
+    return DateTime.fromJSDate(date).setZone("Europe/Zagreb").toFormat("dd.MM.yyyy'T'HH:mm:ss");
+}
+
+/**
+ * Trenutni datum i vrijeme u Fiskalizacija 1 formatu dd.MM.yyyyTHH:mm:ss (hrvatsko lokalno vrijeme)
+ */
+export function getCurrentF1DateTimeString(): string {
+    return toF1DateTimeString(new Date());
+}
+
 export function getCurrentDateTimeString() {
     const now = new Date();
 

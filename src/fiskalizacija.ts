@@ -9,10 +9,9 @@ import type {
     IEvidentirajOdbijanjeZahtjev,
     IGreska
 } from "./types";
-import type { XmlElement } from "libxml2-wasm";
-import { XmlDocument } from "libxml2-wasm";
+import type { XmlElement, XmlDocument } from "libxml2-wasm";
 import { FISK_NS } from "./constants/const";
-import { usingXmlDocument } from "./util/xml";
+import { generateSoapEnvelope, usingXmlDocument } from "./util/xml";
 import { postRequest } from "./util/http";
 import { parseError, ValidationError } from "./util/error";
 import {
@@ -78,7 +77,7 @@ export class FiskalizacijaClient {
             result.reqObject = requestInstance;
 
             const signedXml = this.signer.signFiscalizationRequest(requestInstance.toXmlString(), requestInstance._id);
-            const soap = this.generateSoapEnvelope(signedXml);
+            const soap = generateSoapEnvelope(signedXml);
             result.soapReqRaw = soap;
 
             const { statusCode, data } = await postRequest(soap, this.options);
@@ -146,18 +145,5 @@ export class FiskalizacijaClient {
             ResponseClass: EvidentirajIsporukuZaKojuNijeIzdanERacunOdgovor,
             xpath: "/soapenv:Envelope/soapenv:Body/eizv:EvidentirajIsporukuZaKojuNijeIzdanERacunOdgovor"
         });
-    }
-
-    private generateSoapEnvelope(body: string, withXmlDec: boolean = true): string {
-        let res = "";
-        if (withXmlDec) {
-            res += '<?xml version="1.0" encoding="UTF-8"?>';
-        }
-        res += '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">';
-        res += "<soap:Body>";
-        res += body;
-        res += "</soap:Body>";
-        res += "</soap:Envelope>";
-        return res;
     }
 }

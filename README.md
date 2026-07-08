@@ -2,7 +2,7 @@
 
 Node.js library za fiskalizaciju 2.0 omogućava jednostavno slanje zahtjeva za evidenciju eRačuna i eIzvještavanje.
 
-> B2C fiskalizacija, odnosno fiskalizacija u krajnjoj potrošnji, trenutno nije podržana
+Podržana je i B2C fiskalizacija računa u krajnjoj potrošnji (Fiskalizacija 1, CIS servis) putem klase [`Fiskalizacija1Client`](#fiskalizacija-1-b2c-fiskalizacija-računa).
 
 ## Instalacija
 
@@ -189,6 +189,82 @@ if (result.success) {
     console.log("Odbijanje uspješno evidentirano:", result.resObject);
 } else {
     console.error("Greška pri evidentiranju odbijanja:", result.error);
+}
+```
+
+## Fiskalizacija 1 (B2C fiskalizacija računa)
+
+Za fiskalizaciju računa u krajnjoj potrošnji (CIS servis, f73 shema, tehnička specifikacija v2.7) koristi se
+klasa `Fiskalizacija1Client`. Prima isti objekt konfiguracije kao `FiskalizacijaClient` (default CA bundle se
+određuje prema URL-u servisa: za `Fiskalizacija1ServiceURL.test` koristi se Fina Demo CA).
+
+Poruke zahtjeva se potpisuju metodom RSA-SHA256 sukladno v2.7 specifikacije (RSA-SHA1 testna okolina
+odbija od 01.07.2026., a produkcijska od 01.01.2027.).
+
+Metode (sve vraćaju `FiskalizacijaResult`):
+
+- `racun(IF1RacunZahtjev)` - fiskalizacija računa, `resObject.Jir` sadrži JIR
+- `provjera(IF1ProvjeraZahtjev)` - provjera računa dostavljenog Poreznoj upravi (samo testna okolina; rezultati provjere stižu kroz `Greske` s vXXX šiframa, uspjeh = v100)
+- `promijeniNacPlac(IF1PromijeniNacPlacZahtjev)` - promjena načina plaćanja (isti dan do ponoći)
+- `promijeniPodatkeRacuna(IF1PromijeniPodatkeRacunaZahtjev)` - promjena načina plaćanja i/ili OIB-a primatelja (isti dan do ponoći)
+- `napojnica(IF1NapojnicaZahtjev)` - evidentiranje napojnice
+- `prijaviRadnoVrijeme(IF1PrijaviRadnoVrijemeZahtjev)` - prijava radnih vremena poslovnog prostora
+- `obrisiRadnoVrijeme(IF1ObrisiRadnoVrijemeZahtjev)` - brisanje radnih vremena poslovnog prostora
+- `dohvatiRadnoVrijeme(IF1DohvatiRadnoVrijemeZahtjev)` - dohvat radnih vremena poslovnog prostora
+- `prijaviRadnoVrijemeZaPoslovnice(IF1PrijaviRadnoVrijemeZaPoslovniceZahtjev)` - prijava radnog vremena za listu poslovnih prostora
+- `echo(poruka?: string)` - provjera dostupnosti servisa
+
+Za svaku metodu postoji i pomoćna funkcija za kreiranje zahtjeva s generiranim zaglavljem
+(`getF1RacunZahtjev`, `getF1ProvjeraZahtjev`, `getF1PromijeniNacPlacZahtjev`,
+`getF1PromijeniPodatkeRacunaZahtjev`, `getF1NapojnicaZahtjev`, `getF1PrijaviRadnoVrijemeZahtjev`,
+`getF1ObrisiRadnoVrijemeZahtjev`, `getF1DohvatiRadnoVrijemeZahtjev`,
+`getF1PrijaviRadnoVrijemeZaPoslovniceZahtjev`).
+
+Poslovne validacije (npr. restriktivne greške 176-184) se ne provode na klijentu - servis ih vraća kroz
+`resObject.Greske` (odnosno `resObject.PoslovniProstoriOdgovor[].Greske` za prijavu po poslovnicama).
+
+Prodaja putem samoposlužnih uređaja fiskalizira se istom `racun` metodom (dozvoljeni načini plaćanja su
+G, K i O), sukladno poglavlju 2.2 tehničke specifikacije.
+
+Zaštitni kod izdavatelja (`ZastKod`) se automatski izračunava iz privatnog ključa ako nije zadan na računu
+(RSA-SHA256 pa MD5, sukladno v2.7). Za ispis na računu prije slanja dostupna je i samostalna funkcija
+`computeZki` (za račune fiskalizirane po starijim verzijama specifikacije podržava i `"RSA-SHA1"` algoritam).
+Kod poruka koje se odnose na već fiskalizirani račun (provjera, promjene, napojnica) treba proslijediti
+izvorni `ZastKod` s računa.
+
+```typescript
+const client = new Fiskalizacija1Client({
+    service: Fiskalizacija1ServiceURL.test, // ili Fiskalizacija1ServiceURL.prod
+    privateKey: fs.readFileSync("path/to/fiskalKey.pem"),
+    publicCert: fs.readFileSync("path/to/fiskalCert.pem")
+});
+
+const racun: IF1Racun = {
+    Oib: "12345678903",
+    USustPdv: true,
+    // datum i vrijeme izdavanja računa u formatu dd.MM.yyyyTHH:mm:ss
+    DatVrijeme: getCurrentF1DateTimeString(),
+    // P - slijednost na nivou poslovnog prostora, N - na nivou naplatnog uređaja
+    OznSlijed: "P",
+    BrRac: {
+        BrOznRac: "1", // brojčana oznaka računa
+        OznPosPr: "POSL1", // oznaka poslovnog prostora
+        OznNapUr: "1" // oznaka naplatnog uređaja
+    },
+    Pdv: [{ Stopa: "25.00", Osnovica: "100.00", Iznos: "25.00" }],
+    IznosUkupno: "125.00",
+    // G - gotovina, K - kartice, T - transakcijski račun, O - ostalo
+    NacinPlac: "G",
+    OibOper: "12345678903",
+    NakDost: false
+};
+const zahtjev = getF1RacunZahtjev(racun);
+const result = await client.racun(zahtjev);
+if (result.success) {
+    console.log("JIR:", result.resObject.Jir);
+    console.log("ZKI:", result.reqObject.Racun.ZastKod);
+} else {
+    console.error("Greška pri fiskalizaciji računa:", result.error ?? result.resObject?.Greske);
 }
 ```
 

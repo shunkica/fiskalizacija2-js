@@ -2,12 +2,14 @@ import type {
     IEvidentirajERacunZahtjev,
     IEvidentirajIsporukuZaKojuNijeIzdanERacunZahtjev,
     IEvidentirajNaplatuZahtjev,
-    IEvidentirajOdbijanjeZahtjev
+    IEvidentirajOdbijanjeZahtjev,
+    IF1PoslovniProstor,
+    IF1RacunZahtjev
 } from "../../src";
 import { XmlSigner } from "../../src/util/signing";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { getCurrentDateTimeString } from "../../src/util/time";
+import { getCurrentDateTimeString, getCurrentF1DateTimeString } from "../../src/util/time";
 
 export class XmlTestProvider {
     static mockPrivateKey = fs.readFileSync(path.join(__dirname, "key.pem"), "utf8");
@@ -41,6 +43,53 @@ export class XmlTestProvider {
 
     static EvidentirajOdbijanjeZahtjev = fs.readFileSync(path.join(__dirname, "EvidentirajOdbijanjeZahtjev.xml"), "utf8");
     static EvidentirajOdbijanjeZahtjev_brojDokumenta = "1234/2026/06";
+
+    static mockF1RacunZahtjev(oib: string, zastKod?: string): IF1RacunZahtjev {
+        return {
+            _id: XmlSigner.generateId("ID"),
+            Zaglavlje: {
+                IdPoruke: crypto.randomUUID(),
+                DatumVrijeme: getCurrentF1DateTimeString()
+            },
+            Racun: {
+                Oib: oib,
+                USustPdv: true,
+                DatVrijeme: getCurrentF1DateTimeString(),
+                OznSlijed: "P",
+                BrRac: {
+                    BrOznRac: "1",
+                    OznPosPr: "POSL1",
+                    OznNapUr: "1"
+                },
+                Pdv: [{ Stopa: "25.00", Osnovica: "100.00", Iznos: "25.00" }],
+                IznosUkupno: "125.00",
+                NacinPlac: "G",
+                OibOper: oib,
+                ZastKod: zastKod,
+                NakDost: false
+            }
+        };
+    }
+
+    static mockF1PoslovniProstor(oib: string): IF1PoslovniProstor {
+        return {
+            Oib: oib,
+            OznPosPr: "POSL1",
+            RadnoVrijeme: {
+                Redovno: [
+                    {
+                        DatumOd: "01.01.2027",
+                        Napomena: "Zimsko radno vrijeme",
+                        Jednokratno: [
+                            { DanUTjednu: "1", RadnoVrijemeOd: "08:00", RadnoVrijemeDo: "16:00" },
+                            { DanUTjednu: "2", RadnoVrijemeOd: "08:00", RadnoVrijemeDo: "16:00" }
+                        ]
+                    }
+                ],
+                Iznimke: [{ Datum: "25.12.2027", Jednokratno: { RadnoVrijemeOd: "10:00", RadnoVrijemeDo: "12:00" } }]
+            }
+        };
+    }
 
     static mockEvidentirajERacunZahtjev(brojDokumenta: string, oib: string, vrsta: "I" | "U" = "I"): IEvidentirajERacunZahtjev {
         const datum = new Date().toISOString().split("T")[0];
