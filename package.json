@@ -38,32 +38,27 @@
         "test:watch": "vitest --watch --exclude tests/external"
     },
     "dependencies": {
-        "libxml2-wasm": "^0.6.0",
+        "libxml2-wasm": "^0.7.1",
         "luxon": "^3.7.2",
         "xml-crypto": "git+https://github.com/node-saml/xml-crypto.git#73db72d"
     },
     "devDependencies": {
-        "@microsoft/api-extractor": "^7.53.1",
-        "@types/luxon": "^3.7.1",
-        "@types/node": "^18",
-        "@typescript-eslint/eslint-plugin": "^8.46.2",
-        "@typescript-eslint/parser": "^8.46.2",
-        "@vitest/coverage-v8": "^3.2.4",
-        "eslint": "^9.38.0",
+        "@microsoft/api-extractor": "^7.58.12",
+        "@types/luxon": "^3.7.2",
+        "@types/node": "^20",
+        "@typescript-eslint/eslint-plugin": "^8.65.0",
+        "@typescript-eslint/parser": "^8.65.0",
+        "@vitest/coverage-v8": "^4.1.10",
+        "eslint": "^10.8.0",
         "eslint-config-prettier": "^10.1.8",
-        "eslint-import-resolver-typescript": "^4.4.4",
-        "eslint-plugin-import-x": "^4.16.1",
-        "prettier": "^3.6.2",
-        "tsup": "^8.5.0",
-        "typescript": "^5.9.3",
-        "vitest": "^3.2.4"
-    },
-    "overrides": {
-        "vitest": {
-            "vite": "^6.0.0"
-        }
+        "eslint-import-resolver-typescript": "^4.4.5",
+        "eslint-plugin-import-x": "^4.17.1",
+        "prettier": "^3.9.6",
+        "tsup": "^8.5.1",
+        "typescript": "^6.0.3",
+        "vitest": "^4.1.10"
     },
     "engines": {
-        "node": ">=18.0.0"
+        "node": ">=20.19.0"
     }
 }
