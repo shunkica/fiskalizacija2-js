@@ -29,7 +29,7 @@ export const UBL_NS = {
     cac: "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
     cbc: "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
     ext: "urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2",
-    hrextac: "urn:hzn.hr:schema:xsd:HRExtensionAggregateComponents-1"
+    hrextac: "urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1"
 };
 
 export const getUblNsPrefix = (namespaceUri: string): string => {
