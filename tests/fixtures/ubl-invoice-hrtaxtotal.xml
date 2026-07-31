@@ -104,26 +104,29 @@
       </cac:PartyLegalEntity>
     </cac:Party>
   </cac:AccountingCustomerParty>
+  <!-- VAŽNO: kategorije PDV-a i oporezivi iznosi u ovoj grupi namjerno se razlikuju od onih u
+       hrextac:HRTaxTotal kako bi test dokazao da je RaspodjelaPdv pročitana iz HR proširenja,
+       a ne odavde. -->
   <cac:TaxTotal>
-    <cbc:TaxAmount currencyID="EUR">80.68</cbc:TaxAmount>
+    <cbc:TaxAmount currencyID="EUR">90.68</cbc:TaxAmount>
     <cac:TaxSubtotal>
-      <cbc:TaxableAmount currencyID="EUR">34.83</cbc:TaxableAmount>
+      <cbc:TaxableAmount currencyID="EUR">111.11</cbc:TaxableAmount>
       <cbc:TaxAmount currencyID="EUR">0.00</cbc:TaxAmount>
       <cac:TaxCategory>
-        <cbc:ID>E</cbc:ID>
+        <cbc:ID>Z</cbc:ID>
         <cbc:Percent>0</cbc:Percent>
-        <cbc:TaxExemptionReason>PDV nije obračunat temeljem čl.33 st  3 Zakona o PDVu / PDV nije obračunat temeljem čl.40 st. 1 Zakona o PDVu</cbc:TaxExemptionReason>
+        <cbc:TaxExemptionReason>generički cac:TaxTotal se ne smije koristiti</cbc:TaxExemptionReason>
         <cac:TaxScheme>
           <cbc:ID>VAT</cbc:ID>
         </cac:TaxScheme>
       </cac:TaxCategory>
     </cac:TaxSubtotal>
     <cac:TaxSubtotal>
-      <cbc:TaxableAmount currencyID="EUR">322.70</cbc:TaxableAmount>
-      <cbc:TaxAmount currencyID="EUR">80.68</cbc:TaxAmount>
+      <cbc:TaxableAmount currencyID="EUR">222.22</cbc:TaxableAmount>
+      <cbc:TaxAmount currencyID="EUR">90.68</cbc:TaxAmount>
       <cac:TaxCategory>
-        <cbc:ID>S</cbc:ID>
-        <cbc:Percent>25</cbc:Percent>
+        <cbc:ID>AE</cbc:ID>
+        <cbc:Percent>13</cbc:Percent>
         <cac:TaxScheme>
           <cbc:ID>VAT</cbc:ID>
         </cac:TaxScheme>
@@ -132,9 +135,10 @@
   </cac:TaxTotal>
   <cac:LegalMonetaryTotal>
     <cbc:LineExtensionAmount currencyID="EUR">357.53</cbc:LineExtensionAmount>
-    <cbc:TaxExclusiveAmount currencyID="EUR">357.53</cbc:TaxExclusiveAmount>
-    <cbc:TaxInclusiveAmount currencyID="EUR">438.21</cbc:TaxInclusiveAmount>
-    <cbc:PayableAmount currencyID="EUR">438.21</cbc:PayableAmount>
+    <!-- VAŽNO: razlikuje se od hrextac:HRLegalMonetaryTotal/cbc:TaxExclusiveAmount (357.53) -->
+    <cbc:TaxExclusiveAmount currencyID="EUR">333.33</cbc:TaxExclusiveAmount>
+    <cbc:TaxInclusiveAmount currencyID="EUR">424.01</cbc:TaxInclusiveAmount>
+    <cbc:PayableAmount currencyID="EUR">424.01</cbc:PayableAmount>
   </cac:LegalMonetaryTotal>
   <cac:InvoiceLine>
     <cbc:ID>1</cbc:ID>

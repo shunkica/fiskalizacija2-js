@@ -7,8 +7,11 @@ import { ERacun, EvidentirajERacunZahtjev } from "../../src/models/fiskalizacija
 import {
     EvidentirajIsporukuZaKojuNijeIzdanERacunZahtjev,
     EvidentirajNaplatuZahtjev,
-    EvidentirajOdbijanjeZahtjev
+    EvidentirajOdbijanjeZahtjev,
+    Racun
 } from "../../src/models/izvjestavanje";
+import type { ValidationError } from "../../src/util/error";
+import { usingXmlDocument } from "../../src/util/xml";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -75,12 +78,20 @@ describe("ERacun", () => {
             }
         });
 
-        it("should use HRTaxTotal data when present instead of TaxTotal for RaspodjelaPdv", () => {
-            const doc = XmlDocument.fromString(XmlTestProvider.ublInvoiceHrTaxTotal);
+        describe("HRTaxTotal (HR-BG-2)", () => {
+            /** Parsira fixture uz opcionalnu zamjenu teksta; provjerava da je zamjena stvarno pogodila. */
+            function parseHrTaxTotal(replace?: [string, string], options?: { lenient?: boolean; errors?: ValidationError[] }) {
+                let xml = XmlTestProvider.ublInvoiceHrTaxTotal;
+                if (replace) {
+                    const replaced = xml.split(replace[0]).join(replace[1]);
+                    expect(replaced, `zamjena '${replace[0]}' nije pronađena u fixtureu`).not.toBe(xml);
+                    xml = replaced;
+                }
+                return usingXmlDocument(xml, doc => ERacun.fromUblElement(doc.root, "Invoice", options));
+            }
 
-            try {
-                const root = doc.root;
-                const eracun = ERacun.fromUblElement(root, "Invoice");
+            it("should use HRTaxTotal data when present instead of TaxTotal for RaspodjelaPdv", () => {
+                const eracun = parseHrTaxTotal();
 
                 // The HRTaxTotal has 3 subtotals, while TaxTotal has only 2
                 expect(eracun.RaspodjelaPdv).toHaveLength(3);
@@ -107,9 +118,72 @@ describe("ERacun", () => {
                 expect(eracun.RaspodjelaPdv[2].stopa).toBe("0");
                 expect(eracun.RaspodjelaPdv[2].tekstRazlogaOslobodenja).toBe("PDV nije obračunat temeljem čl.40 st. 1 Zakona o PDVu");
                 expect(eracun.RaspodjelaPdv[2].hrOznakaKategorijaPdv).toBe("HR:E");
-            } finally {
-                doc.dispose();
-            }
+            });
+
+            it("should still read DokumentUkupanIznos from the generic totals (BT-109/BT-110)", () => {
+                // HR-BT-23 (357.53) i HR-BT-25 (80.68) se namjerno ne koriste - samo RaspodjelaPdv ima HR alternativu.
+                // Ako se to promijeni, ovaj test mora pasti kako bi odluka bila svjesna.
+                const eracun = parseHrTaxTotal();
+                expect(eracun.DokumentUkupanIznos.iznosBezPdv).toBe("333.33");
+                expect(eracun.DokumentUkupanIznos.pdv).toBe("90.68");
+            });
+
+            it("should use HRTaxTotal for Racun (izvjestavanje) as well", () => {
+                // Dijeli RaspodjelaPdv.fromUblElement s ERacun - dovoljna je provjera ožičenja
+                usingXmlDocument(XmlTestProvider.ublInvoiceHrTaxTotal, doc =>
+                    expect(Racun.fromUblElement(doc.root, "Invoice").RaspodjelaPdv).toHaveLength(3)
+                );
+            });
+
+            it("should find HRFISK20Data in a UBLExtension that is not the first one", () => {
+                const eracun = parseHrTaxTotal([
+                    "<ext:UBLExtensions>",
+                    "<ext:UBLExtensions>\n    <ext:UBLExtension><ext:ExtensionContent><sig:UBLDocumentSignatures " +
+                        'xmlns:sig="urn:oasis:names:specification:ubl:schema:xsd:CommonSignatureComponents-2"/></ext:ExtensionContent></ext:UBLExtension>'
+                ]);
+                expect(eracun.RaspodjelaPdv).toHaveLength(3);
+            });
+
+            const invalidCases: [string, [string, string], RegExp][] = [
+                [
+                    // Zamjena je usmjerena na HRTaxCategory (cbc:ID nakon kojeg slijedi HR oznaka), ne na stavke računa
+                    "HRTaxCategory code is invalid",
+                    [
+                        "<cbc:ID>S</cbc:ID>\n                <cbc:Name>HR:PDV25</cbc:Name>",
+                        "<cbc:ID>X</cbc:ID>\n                <cbc:Name>HR:PDV25</cbc:Name>"
+                    ],
+                    /kategorijaPdv/
+                ],
+                ["HRTaxCategory is replaced by the generic cac:TaxCategory", ["hrextac:HRTaxCategory", "cac:TaxCategory"], /hrextac:HRTaxCategory/],
+                ["hrOznakaKategorijaPdv is not a known code", ["<cbc:Name>HR:PDV25</cbc:Name>", "<cbc:Name>HR:PDV99</cbc:Name>"], /hrKategorijaPdv/],
+                [
+                    "an HR amount is not a valid decimal",
+                    [
+                        '<cbc:TaxableAmount currencyID="EUR">322.70</cbc:TaxableAmount>',
+                        '<cbc:TaxableAmount currencyID="EUR">tri stotine</cbc:TaxableAmount>'
+                    ],
+                    /decimal2/
+                ],
+                [
+                    "the VATEX exemption code is invalid",
+                    [
+                        "<cbc:TaxExemptionReason>PDV nije obračunat temeljem čl.40 st. 1 Zakona o PDVu</cbc:TaxExemptionReason>",
+                        "<cbc:TaxExemptionReasonCode>NIJE-VATEX</cbc:TaxExemptionReasonCode>"
+                    ],
+                    /izuzecePdv/
+                ]
+            ];
+            it.each(invalidCases)("should throw a ValidationError when %s", (_name, replace, pattern) => {
+                expect(() => parseHrTaxTotal(replace)).toThrow(pattern);
+            });
+
+            it("should report HR extension errors instead of throwing when lenient", () => {
+                const errors: ValidationError[] = [];
+                const eracun = parseHrTaxTotal(["<cbc:Name>HR:PDV25</cbc:Name>", "<cbc:Name>HR:PDV99</cbc:Name>"], { lenient: true, errors });
+                // Podaci se i dalje čitaju iz HR proširenja, ali je greška prijavljena
+                expect(eracun.RaspodjelaPdv).toHaveLength(3);
+                expect(errors.some(e => e.message.includes("hrKategorijaPdv"))).toBe(true);
+            });
         });
 
         it("should correctly filter AllowanceCharge by ChargeIndicator", () => {

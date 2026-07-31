@@ -668,7 +668,7 @@ export function assertRestriction(value: string, restrictionName: RestrictionNam
     if (restriction.type === "string") {
         if (restriction.enumeration && !restriction.enumeration.includes(value)) {
             throw new ValidationError(
-                `[${restriction.enumeration}] Vrijednost ne zadovoljava enumeraciju '${restriction.enumeration.join(",").substring(0, 100)}`,
+                `[${restrictionName}] Vrijednost ne zadovoljava enumeraciju '${restriction.enumeration.join(",").substring(0, 100)}'`,
                 value
             );
         }
