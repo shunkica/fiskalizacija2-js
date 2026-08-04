@@ -186,6 +186,39 @@ describe("ERacun", () => {
             });
         });
 
+        describe("CreditNote", () => {
+            it("should convert full UBL credit note to ERacun", () => {
+                usingXmlDocument(XmlTestProvider.ublCreditNoteFull, doc =>
+                    XmlTestValidator.validateFullUblCreditNote(ERacun.fromUblElement(doc.root, "CreditNote"))
+                );
+            });
+
+            it("should convert full UBL credit note to Racun (izvjestavanje)", () => {
+                const racun = usingXmlDocument(XmlTestProvider.ublCreditNoteFull, doc => Racun.fromUblElement(doc.root, "CreditNote"));
+
+                expect(racun.brojDokumenta).toBe("CN-P9-1");
+                expect(racun.vrstaDokumenta).toBe("381");
+                expect(racun.datumDospijecaPlacanja).toBe("2026-08-30");
+                expect(racun.StavkaRacuna).toHaveLength(1);
+                expect(racun.StavkaRacuna[0].kolicina).toBe("1.000");
+                expect(racun.StavkaRacuna[0].jedinicaMjere).toBe("H87");
+                expect(racun.RaspodjelaPdv).toEqual([
+                    { kategorijaPdv: "S", oporeziviIznos: "100.13", iznosPoreza: "25.03", stopa: "25", hrOznakaKategorijaPdv: "HR:PDV25" }
+                ]);
+            });
+
+            it("should read RaspodjelaPdv from the HR extension, not from cac:TaxTotal", () => {
+                const xml = XmlTestProvider.ublCreditNoteFull.replace(
+                    '<cbc:TaxAmount currencyID="EUR">25.03</cbc:TaxAmount>\n              <hrextac:HRTaxCategory>',
+                    '<cbc:TaxAmount currencyID="EUR">99.99</cbc:TaxAmount>\n              <hrextac:HRTaxCategory>'
+                );
+                expect(xml, "zamjena HR iznosa nije pogodila fixture").not.toBe(XmlTestProvider.ublCreditNoteFull);
+
+                const eracun = usingXmlDocument(xml, doc => ERacun.fromUblElement(doc.root, "CreditNote"));
+                expect(eracun.RaspodjelaPdv[0].iznosPoreza).toBe("99.99");
+            });
+        });
+
         it("should correctly filter AllowanceCharge by ChargeIndicator", () => {
             const ublInvoiceAllowanceCharge = fs.readFileSync(path.join(__dirname, "../fixtures/ubl-invoice-allowance-charge.xml"), "utf8");
             const doc = XmlDocument.fromString(ublInvoiceAllowanceCharge);

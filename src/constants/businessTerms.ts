@@ -1491,6 +1491,7 @@ export const BUSINESS_TERMS: Record<string, IBusinessTermXpath> = {
                 "ext:UBLExtension",
                 "ext:ExtensionContent",
                 "hrextac:HRFISK20Data",
+                "hrextac:HRTaxTotal",
                 "hrextac:HRTaxSubtotal",
                 "cbc:TaxAmount"
             ]

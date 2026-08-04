@@ -91,6 +91,57 @@ export class XmlTestValidator {
         expect(er.StavkaERacuna[1].ArtiklIdentifikatorKlasifikacija[0].identifikatorSheme).toBe("CG");
     }
 
+    static validateFullUblCreditNote(er: IERacun) {
+        expect(er.brojDokumenta).toBe("CN-P9-1");
+        expect(er.datumIzdavanja).toBe("2026-08-04");
+        expect(er.vrstaDokumenta).toBe("381");
+        expect(er.valutaERacuna).toBe("EUR");
+        expect(er.datumDospijecaPlacanja).toBe("2026-08-30");
+        expect(er.datumIsporuke).toBe("2026-07-31");
+        expect(er.vrstaPoslovnogProcesa).toBe("P9");
+        expect(er.referencaNaUgovor).toBeUndefined();
+        expect(er.indikatorKopije).toBe(false);
+        assert(Array.isArray(er.PrethodniERacun));
+        expect(er.PrethodniERacun.length).toBe(1);
+        expect(er.PrethodniERacun[0].brojDokumenta).toBe("PREV-001");
+        expect(er.PrethodniERacun[0].datumIzdavanja).toBe("2026-07-01");
+        expect(er.Izdavatelj.ime).toBe("Dobavljač d.o.o.");
+        expect(er.Izdavatelj.oibPorezniBroj).toBe("00000000001");
+        expect(er.Izdavatelj.oibOperatera).toBe("22222222226");
+        expect(er.Primatelj.ime).toBe("Kupac d.o.o.");
+        expect(er.Primatelj.oibPorezniBroj).toBe("11111111119");
+        assert(Array.isArray(er.PrijenosSredstava));
+        expect(er.PrijenosSredstava.length).toBe(1);
+        expect(er.PrijenosSredstava[0].identifikatorRacunaZaPlacanje).toBe("HRXXXXXXXXXXXXXXXX");
+        expect(er.DokumentUkupanIznos.neto).toBe("100.13");
+        expect(er.DokumentUkupanIznos.iznosBezPdv).toBe("100.13");
+        expect(er.DokumentUkupanIznos.pdv).toBe("25.03");
+        expect(er.DokumentUkupanIznos.iznosSPdv).toBe("125.16");
+        expect(er.DokumentUkupanIznos.iznosKojiDospijevaZaPlacanje).toBe("125.16");
+        expect(er.RaspodjelaPdv.length).toBe(1);
+        expect(er.RaspodjelaPdv[0].kategorijaPdv).toBe("S");
+        expect(er.RaspodjelaPdv[0].oporeziviIznos).toBe("100.13");
+        expect(er.RaspodjelaPdv[0].iznosPoreza).toBe("25.03");
+        expect(er.RaspodjelaPdv[0].stopa).toBe("25");
+        expect(er.RaspodjelaPdv[0].hrOznakaKategorijaPdv).toBe("HR:PDV25");
+        expect(er.StavkaERacuna.length).toBe(1);
+        expect(er.StavkaERacuna[0].kolicina).toBe("1.000");
+        expect(er.StavkaERacuna[0].jedinicaMjere).toBe("H87");
+        expect(er.StavkaERacuna[0].neto).toBe("100.13");
+        expect(er.StavkaERacuna[0].artiklNetoCijena).toBe("100.130000");
+        expect(er.StavkaERacuna[0].artiklOsnovnaKolicina).toBe("1");
+        expect(er.StavkaERacuna[0].artiklJedinicaMjereZaOsnovnuKolicinu).toBe("H87");
+        expect(er.StavkaERacuna[0].artiklKategorijaPdv).toBe("S");
+        expect(er.StavkaERacuna[0].artiklStopaPdv).toBe("25");
+        expect(er.StavkaERacuna[0].artiklNaziv).toBe("Naknadno odobreni bonus");
+        expect(er.StavkaERacuna[0].artiklOpis).toBe("Naknadno odobreni bonus po ugovoru");
+        expect(er.StavkaERacuna[0].artiklHrOznakaKategorijaPdv).toBe("HR:PDV25");
+        assert(Array.isArray(er.StavkaERacuna[0].ArtiklIdentifikatorKlasifikacija));
+        expect(er.StavkaERacuna[0].ArtiklIdentifikatorKlasifikacija.length).toBe(1);
+        expect(er.StavkaERacuna[0].ArtiklIdentifikatorKlasifikacija[0].identifikatorKlasifikacije).toBe("82.91.02");
+        expect(er.StavkaERacuna[0].ArtiklIdentifikatorKlasifikacija[0].identifikatorSheme).toBe("CG");
+    }
+
     static validateMinimalUblInvoice(er: IERacun) {
         expect(er.brojDokumenta).toBe("MINIMAL-001");
         expect(er.datumIzdavanja).toBe("2026-01-15");

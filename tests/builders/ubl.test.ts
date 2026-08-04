@@ -30,6 +30,27 @@ const sbdInvoiceXml = `<?xml version="1.0" encoding="UTF-8"?>
   ${ublInvoiceXml}
 </StandardBusinessDocument>`;
 
+const sbdCreditNoteXml = `<?xml version="1.0" encoding="UTF-8"?>
+<StandardBusinessDocument xmlns="http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader">
+  <StandardBusinessDocumentHeader>
+    <HeaderVersion>1.0</HeaderVersion>
+    <Sender>
+      <Identifier Authority="iso6523-actorid-upis">9934:00000000001</Identifier>
+    </Sender>
+    <Receiver>
+      <Identifier Authority="iso6523-actorid-upis">9934:11111111119</Identifier>
+    </Receiver>
+    <DocumentIdentification>
+      <Standard>urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2</Standard>
+      <TypeVersion>2.1</TypeVersion>
+      <InstanceIdentifier>CN-P9-1</InstanceIdentifier>
+      <Type>CreditNote</Type>
+      <CreationDateAndTime>2026-08-03T12:21:38Z</CreationDateAndTime>
+    </DocumentIdentification>
+  </StandardBusinessDocumentHeader>
+  ${XmlTestProvider.ublCreditNoteFull.replace(/<\?xml[^?]*\?>/, "")}
+</StandardBusinessDocument>`;
+
 describe("getERacunFromUbl", () => {
     describe("UBL Invoice - all input types", () => {
         it("should parse from string", () => {
@@ -92,6 +113,14 @@ describe("getERacunFromUbl", () => {
                 expect(result).toBeDefined();
                 expect(result.brojDokumenta).toBe("MINIMAL-001");
             });
+        });
+
+        it("should extract UBL CreditNote from SBD string", () => {
+            const result = getERacunFromUbl(sbdCreditNoteXml);
+            expect(result.brojDokumenta).toBe("CN-P9-1");
+            expect(result.vrstaDokumenta).toBe("381");
+            expect(result.StavkaERacuna[0].kolicina).toBe("1.000");
+            expect(result.RaspodjelaPdv[0].hrOznakaKategorijaPdv).toBe("HR:PDV25");
         });
 
         it("should handle nested XmlElement extraction from SBD", () => {
@@ -233,6 +262,14 @@ describe("getRacunFromUbl", () => {
                 expect(result).toBeDefined();
                 expect(result.brojDokumenta).toBe("MINIMAL-001");
             });
+        });
+
+        it("should extract UBL CreditNote from SBD string", () => {
+            const result = getRacunFromUbl(sbdCreditNoteXml);
+            expect(result.brojDokumenta).toBe("CN-P9-1");
+            expect(result.vrstaDokumenta).toBe("381");
+            expect(result.StavkaRacuna[0].kolicina).toBe("1.000");
+            expect(result.RaspodjelaPdv[0].hrOznakaKategorijaPdv).toBe("HR:PDV25");
         });
     });
 

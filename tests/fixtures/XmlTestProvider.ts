@@ -28,6 +28,8 @@ export class XmlTestProvider {
 
     static ublInvoiceInvalid = fs.readFileSync(path.join(__dirname, "ubl-invoice-invalid.xml"), "utf8");
 
+    static ublCreditNoteFull = fs.readFileSync(path.join(__dirname, "ubl-creditnote-full.xml"), "utf8");
+
     static EvidentirajERacunZahtjev = fs.readFileSync(path.join(__dirname, "EvidentirajERacunZahtjev.xml"), "utf8");
     static EvidentirajERacunZahtjev_ID = "cfa9dd33-9d9a-4a2a-8ef0-dd65fe476d8b";
     static EvidentirajERacunZahtjev_brojDokumenta = "5-P1-1";
