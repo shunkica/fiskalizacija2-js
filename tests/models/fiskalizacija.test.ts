@@ -10,6 +10,8 @@ import {
     EvidentirajOdbijanjeZahtjev,
     Racun
 } from "../../src/models/izvjestavanje";
+import { Odgovor } from "../../src/models/common";
+import { FISK_NS } from "../../src/constants/const";
 import type { ValidationError } from "../../src/util/error";
 import { usingXmlDocument } from "../../src/util/xml";
 import * as fs from "node:fs";
@@ -219,6 +221,127 @@ describe("ERacun", () => {
             });
         });
 
+        describe("OIB without a VAT identifier (BT-31, BT-48)", () => {
+            // Tehnička specifikacija v1.16: eRačun s troškom na razini dokumenta (BG-21) kategorije "Not subject to VAT" (BT-102)
+            // ne smije sadržavati BT-31 ni BT-48, pa se OIB čita iz EndpointID ili PartyIdentification/ID.
+            //
+            // Zapis sheme 9934 (OIB) prema Specifikaciji osnovne uporabe eRačuna s proširenjima:
+            // - EndpointID: atribut, <cbc:EndpointID schemeID="9934">OIB</cbc:EndpointID>
+            // - PartyIdentification/ID: prefiks vrijednosti, <cbc:ID>9934:OIB</cbc:ID> ili <cbc:ID>9934:OIB::HR99:šifra</cbc:ID>
+            //   ("schemeID se ne koristi jer nije dio ISO/IEC 6523 liste")
+            const endpointId = (value: string, schemeId = "9934") => `<cbc:EndpointID schemeID="${schemeId}">${value}</cbc:EndpointID>`;
+            const partyId = (value: string, schemeId?: string) =>
+                `<cac:PartyIdentification><cbc:ID${schemeId ? ` schemeID="${schemeId}"` : ""}>${value}</cbc:ID></cac:PartyIdentification>`;
+            const oibPartyId = (oib: string, suffix = "") => partyId(`9934:${oib}${suffix}`);
+
+            /** Minimalni račun bez cac:PartyTaxScheme, sa zadanim identifikatorima na početku cac:Party prodavatelja i kupca. */
+            function invoiceWithoutVatIds(supplierIds: string, customerIds: string): string {
+                const withoutVatIds = XmlTestProvider.ublInvoiceMinimal.replace(/\s*<cac:PartyTaxScheme>[\s\S]*?<\/cac:PartyTaxScheme>/g, "");
+                expect(withoutVatIds).not.toContain("PartyTaxScheme");
+                const parts = withoutVatIds.split("<cac:Party>");
+                expect(parts, "fixture mora imati točno dva cac:Party elementa").toHaveLength(3);
+                return `${parts[0]}<cac:Party>${supplierIds}${parts[1]}<cac:Party>${customerIds}${parts[2]}`;
+            }
+
+            function parse(xml: string, options?: { lenient?: boolean; errors?: ValidationError[] }) {
+                return usingXmlDocument(xml, doc => ERacun.fromUblElement(doc.root, "Invoice", options));
+            }
+
+            it("should read OIB from EndpointID with schemeID=9934", () => {
+                const eracun = parse(invoiceWithoutVatIds(endpointId("11111111119"), endpointId("22222222226")));
+                expect(eracun.Izdavatelj.oibPorezniBroj).toBe("11111111119");
+                expect(eracun.Primatelj.oibPorezniBroj).toBe("22222222226");
+            });
+
+            it("should read OIB from PartyIdentification/ID written as 9934:<OIB> when there is no EndpointID", () => {
+                const xml = invoiceWithoutVatIds(oibPartyId("11111111119"), oibPartyId("22222222226"));
+                expect(xml).toContain("<cbc:ID>9934:11111111119</cbc:ID>");
+                const eracun = parse(xml);
+                expect(eracun.Izdavatelj.oibPorezniBroj).toBe("11111111119");
+                expect(eracun.Primatelj.oibPorezniBroj).toBe("22222222226");
+            });
+
+            it("should read OIB from PartyIdentification/ID that also carries a business unit (9934:<OIB>::HR99:<šifra>)", () => {
+                // Vrijednost kupca je doslovno iz službenog primjera eRacun_Poslovna_jedinica.xml
+                const xml = invoiceWithoutVatIds(
+                    oibPartyId("11111111119", "::HR99:12345"),
+                    oibPartyId("22222222226", "::HR99:šifra poslovne jedinice")
+                );
+                const eracun = parse(xml);
+                expect(eracun.Izdavatelj.oibPorezniBroj).toBe("11111111119");
+                expect(eracun.Primatelj.oibPorezniBroj).toBe("22222222226");
+            });
+
+            it("should also accept PartyIdentification/ID with schemeID=9934 as an attribute", () => {
+                const eracun = parse(invoiceWithoutVatIds(partyId("11111111119", "9934"), partyId("22222222226", "9934")));
+                expect(eracun.Izdavatelj.oibPorezniBroj).toBe("11111111119");
+                expect(eracun.Primatelj.oibPorezniBroj).toBe("22222222226");
+            });
+
+            it("should read OIB from PartyIdentification/ID when EndpointID uses another scheme", () => {
+                const eracun = parse(
+                    invoiceWithoutVatIds(endpointId("prodavatelj@example.com", "EM") + oibPartyId("11111111119"), oibPartyId("22222222226"))
+                );
+                expect(eracun.Izdavatelj.oibPorezniBroj).toBe("11111111119");
+            });
+
+            it("should prefer EndpointID over PartyIdentification/ID", () => {
+                const eracun = parse(
+                    invoiceWithoutVatIds(endpointId("11111111119") + oibPartyId("00000000001"), endpointId("22222222226") + oibPartyId("00000000001"))
+                );
+                expect(eracun.Izdavatelj.oibPorezniBroj).toBe("11111111119");
+                expect(eracun.Primatelj.oibPorezniBroj).toBe("22222222226");
+            });
+
+            it("should pick the PartyIdentification/ID in scheme 9934 among several", () => {
+                const supplierIds = partyId("INTERNI-42") + partyId("3855123456789", "0088") + oibPartyId("11111111119", "::HR99:12345");
+                const eracun = parse(invoiceWithoutVatIds(supplierIds, oibPartyId("22222222226")));
+                expect(eracun.Izdavatelj.oibPorezniBroj).toBe("11111111119");
+            });
+
+            it("should read OIB from PartyIdentification/ID for Racun (izvjestavanje) as well", () => {
+                // Dijeli Izdavatelj/Primatelj.fromUblElement s ERacun - dovoljna je provjera ožičenja
+                const xml = invoiceWithoutVatIds(oibPartyId("11111111119"), oibPartyId("22222222226", "::HR99:12345"));
+                const racun = usingXmlDocument(xml, doc => Racun.fromUblElement(doc.root, "Invoice"));
+                expect(racun.Izdavatelj.oibPorezniBroj).toBe("11111111119");
+                expect(racun.Primatelj.oibPorezniBroj).toBe("22222222226");
+            });
+
+            it.each([
+                ["has neither the 9934: prefix nor a schemeID", partyId("11111111119")],
+                ["has another schemeID", partyId("11111111119", "0088")],
+                ["has another schemeID despite the 9934: prefix", partyId("9934:11111111119", "0088")],
+                ["has another scheme as the value prefix", partyId("0088:11111111119")],
+                ["has the 9934: prefix without a value", partyId("9934:") + partyId("9934:::HR99:12345")]
+            ])("should not use a PartyIdentification/ID that %s", (_name, supplierIds) => {
+                expect(() => parse(invoiceWithoutVatIds(supplierIds, oibPartyId("22222222226")))).toThrow(/OIB nije pronađen.*BT-31.*BT-34.*BT-29/);
+            });
+
+            it("should not read the 9934: value prefix from EndpointID", () => {
+                // EndpointID shemu nosi isključivo u atributu schemeID (BT-34-1, BT-49-1)
+                const xml = invoiceWithoutVatIds(endpointId("9934:11111111119", "EM"), endpointId("22222222226"));
+                expect(() => parse(xml)).toThrow(/OIB nije pronađen.*BT-31.*BT-34.*BT-29/);
+            });
+
+            it("should name the customer terms when the customer OIB is missing", () => {
+                expect(() => parse(invoiceWithoutVatIds(oibPartyId("11111111119"), ""))).toThrow(/OIB nije pronađen.*BT-48.*BT-49.*BT-46/);
+            });
+
+            it.each([
+                ["9934:<OIB>", oibPartyId("11111111111")],
+                ["9934:<OIB>::HR99:<šifra>", oibPartyId("11111111111", "::HR99:12345")],
+                ["schemeID=9934", partyId("11111111111", "9934")]
+            ])("should reject an invalid OIB in PartyIdentification/ID (%s), or report it when lenient", (_name, supplierIds) => {
+                const xml = invoiceWithoutVatIds(supplierIds, oibPartyId("22222222226"));
+                expect(() => parse(xml)).toThrow(/OIBTip/);
+
+                const errors: ValidationError[] = [];
+                const eracun = parse(xml, { lenient: true, errors });
+                expect(eracun.Izdavatelj.oibPorezniBroj).toBe("11111111111");
+                expect(errors.some(e => e.message.includes("OIBTip"))).toBe(true);
+            });
+        });
+
         it("should correctly filter AllowanceCharge by ChargeIndicator", () => {
             const ublInvoiceAllowanceCharge = fs.readFileSync(path.join(__dirname, "../fixtures/ubl-invoice-allowance-charge.xml"), "utf8");
             const doc = XmlDocument.fromString(ublInvoiceAllowanceCharge);
@@ -334,5 +457,38 @@ describe("Model serialization and deserialization", () => {
                 EvidentirajOdbijanjeZahtjev.fromXml(zahtjev.toXmlString());
             }).not.toThrow();
         });
+    });
+});
+
+describe("Odgovor", () => {
+    function parseOdgovor(prefix: "efis" | "eizv", sifra: string, errors: ValidationError[]) {
+        const xml =
+            `<${prefix}:Odgovor xmlns:${prefix}="${FISK_NS[prefix]}">` +
+            `<${prefix}:idZahtjeva>3ac87da8-8056-40ec-9e68-2a0cfcc086b3</${prefix}:idZahtjeva>` +
+            `<${prefix}:prihvacenZahtjev>false</${prefix}:prihvacenZahtjev>` +
+            `<${prefix}:greska><${prefix}:sifra>${sifra}</${prefix}:sifra><${prefix}:redniBrojZapisa>0</${prefix}:redniBrojZapisa>` +
+            `<${prefix}:opis>Zahtjev je veći od maksimalne dozvoljene veličine</${prefix}:opis></${prefix}:greska>` +
+            `</${prefix}:Odgovor>`;
+        // lenient kao u FiskalizacijaClient.execute - greške validacije odgovora završavaju u resErrors
+        return usingXmlDocument(xml, doc => Odgovor.fromXmlElement(doc.root, { lenient: true, errors }));
+    }
+
+    // S013 je dodan Tehničkom specifikacijom v1.16, a u XSD shemama ga još nema
+    it.each(["efis", "eizv"] as const)("should accept error code S013 in an %s response without validation errors", prefix => {
+        const errors: ValidationError[] = [];
+        const odgovor = parseOdgovor(prefix, "S013", errors);
+
+        expect(errors).toEqual([]);
+        expect(odgovor.prihvacenZahtjev).toBe(false);
+        expect(odgovor.greska?.sifra).toBe("S013");
+    });
+
+    it.each(["efis", "eizv"] as const)("should still report an unknown error code in an %s response", prefix => {
+        const errors: ValidationError[] = [];
+        const odgovor = parseOdgovor(prefix, "S999", errors);
+
+        expect(odgovor.greska?.sifra).toBe("S999");
+        expect(errors).toHaveLength(1);
+        expect(errors[0].message).toContain("_greska");
     });
 });

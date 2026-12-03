@@ -38,15 +38,56 @@ import { FISK_NS, getFiskNsPrefix, UBL_NS } from "../constants/const";
 import { ValidationError } from "../util/error";
 import { assertRestriction } from "../constants/restrictions";
 
+/** Identifikator sheme za OIB (HR:VAT) iz CEF EAS liste kodova */
+const OIB_SCHEME_ID = "9934";
+
 /**
- * Dohvaća OIB iz UBL dokumenta. Pokušava prvo CompanyID s HR prefiksom,
- * zatim EndpointID sa schemeID="9934". Baca grešku ako ni jedno nije dostupno.
+ * Vraća vrijednost identifikatora stranke ako je identifikator u shemi 9934 (OIB), inače undefined.
+ *
+ * Shema se navodi na dva načina (Specifikacija osnovne uporabe eRačuna s proširenjima):
+ * - EndpointID (BT-34, BT-49): atributom, `<cbc:EndpointID schemeID="9934">OIB</cbc:EndpointID>`;
+ * - PartyIdentification/ID (BT-29, BT-46): prefiksom vrijednosti, `<cbc:ID>9934:OIB</cbc:ID>` ili, uz šifru poslovne
+ *   jedinice, `<cbc:ID>9934:OIB::HR99:šifra</cbc:ID>`. Atribut schemeID se tu ne koristi jer 9934 nije dio ISO/IEC 6523
+ *   liste, ali se prihvaća i `<cbc:ID schemeID="9934">OIB</cbc:ID>` ako se pojavi.
+ *
+ * @param valuePrefix - true za PartyIdentification/ID, gdje se shema čita (i) iz prefiksa vrijednosti
+ */
+function getOibSchemeValue(idEl: XmlElement, valuePrefix: boolean): string | undefined {
+    const value = idEl.content?.trim();
+    if (!value) {
+        return undefined;
+    }
+    const schemeId = getOptionalAttributeValue(idEl, "schemeID", UBL_NS);
+    if (schemeId) {
+        return schemeId === OIB_SCHEME_ID ? value : undefined;
+    }
+    if (valuePrefix && value.startsWith(`${OIB_SCHEME_ID}:`)) {
+        // "9934:<OIB>" ili "9934:<OIB>::HR99:<šifra poslovne jedinice>"
+        const oib = value
+            .substring(OIB_SCHEME_ID.length + 1)
+            .split("::")[0]
+            .trim();
+        return oib || undefined;
+    }
+    return undefined;
+}
+
+/**
+ * Dohvaća OIB iz UBL dokumenta. Redom pokušava:
+ * 1. CompanyID (PartyTaxScheme) s HR prefiksom,
+ * 2. EndpointID sa schemeID="9934",
+ * 3. PartyIdentification/ID u shemi 9934 ("9934:<OIB>" ili "9934:<OIB>::HR99:<šifra poslovne jedinice>").
+ * Baca grešku ako ni jedno nije dostupno.
+ *
+ * Koraci 2 i 3 pokrivaju eRačune koji ne smiju sadržavati PDV identifikacijski broj (BT-31, BT-48), npr. kada trošak
+ * na razini dokumenta (BG-21) ima kategoriju PDV-a "Not subject to VAT" (BT-102) - Tehnička specifikacija v1.16.
  */
 function extractOibFromUbl(
     groupEl: XmlElement,
     type: "Invoice" | "CreditNote",
     btCompanyId: "BT-31" | "BT-48",
     btEndpointId: "BT-34" | "BT-49",
+    btPartyId: "BT-29" | "BT-46",
     bgGroup: "BG-4" | "BG-7",
     options?: ExtractionOptions
 ): string {
@@ -64,33 +105,33 @@ function extractOibFromUbl(
         }
     }
 
-    // 2. Pokušaj EndpointID sa schemeID="9934"
-    const endpointEl = groupEl.get(getBusinessTermXpath(btEndpointId, type, bgGroup), UBL_NS) as XmlElement | null;
-    if (endpointEl) {
-        const schemeId = getOptionalAttributeValue(endpointEl, "schemeID", UBL_NS);
-        if (schemeId === "9934") {
-            const candidate = endpointEl.content?.trim();
-            if (candidate) {
-                try {
-                    assertRestriction(candidate, "OIBTip");
-                } catch (err) {
-                    if (err instanceof ValidationError) {
-                        if (options?.errors) {
-                            options.errors.push(err);
-                        }
-                    }
-                    if (!options?.lenient) {
-                        throw err;
+    // 2. i 3. Pokušaj EndpointID, zatim PartyIdentification/ID (može ih biti više) - oba samo u shemi 9934
+    for (const bt of [btEndpointId, btPartyId] as const) {
+        const idEls = groupEl.find(getBusinessTermXpath(bt, type, bgGroup), UBL_NS) as XmlElement[];
+        for (const idEl of idEls) {
+            const candidate = getOibSchemeValue(idEl, bt === btPartyId);
+            if (!candidate) {
+                continue;
+            }
+            try {
+                assertRestriction(candidate, "OIBTip");
+            } catch (err) {
+                if (err instanceof ValidationError) {
+                    if (options?.errors) {
+                        options.errors.push(err);
                     }
                 }
-                return candidate;
+                if (!options?.lenient) {
+                    throw err;
+                }
             }
+            return candidate;
         }
     }
 
-    // 3. Ni CompanyID ni EndpointID nisu dali OIB
+    // 4. Ni CompanyID ni EndpointID ni PartyIdentification/ID nisu dali OIB
     const err = new ValidationError(
-        `OIB nije pronađen ni u polju '${btCompanyId}' (CompanyID s HR prefiksom) ni u polju '${btEndpointId}' (EndpointID sa schemeID=9934)`,
+        `OIB nije pronađen ni u polju '${btCompanyId}' (CompanyID s HR prefiksom) ni u polju '${btEndpointId}' (EndpointID sa schemeID=9934) ni u polju '${btPartyId}' (PartyIdentification/ID s prefiksom 9934:)`,
         undefined
     );
     if (options?.lenient) {
@@ -151,7 +192,7 @@ export class Izdavatelj implements IzdavateljSerializable {
             throw err;
         }
 
-        const oibPorezniBroj = extractOibFromUbl(groupEl, type, "BT-31", "BT-34", "BG-4", options);
+        const oibPorezniBroj = extractOibFromUbl(groupEl, type, "BT-31", "BT-34", "BT-29", "BG-4", options);
 
         return {
             ime: getElementContent(groupEl, getBusinessTermXpath("BT-27", type, "BG-4"), UBL_NS, { ...options, restrictionName: "tekst1024" }),
@@ -204,7 +245,7 @@ export class Primatelj implements PrimateljSerializable {
             }
             throw err;
         }
-        const oibPorezniBroj = extractOibFromUbl(groupEl, type, "BT-48", "BT-49", "BG-7", options);
+        const oibPorezniBroj = extractOibFromUbl(groupEl, type, "BT-48", "BT-49", "BT-46", "BG-7", options);
 
         return {
             ime: getElementContent(groupEl, getBusinessTermXpath("BT-44", type, "BG-7"), UBL_NS, { ...options, restrictionName: "tekst1024" }),

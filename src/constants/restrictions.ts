@@ -527,13 +527,14 @@ export const RESTRICTIONS: { [key: string]: RestrictionType } = {
         totalDigits: 30,
         fractionDigits: 10
     },
+    // S013 (zahtjev je veći od maksimalne dozvoljene veličine) je dodan Tehničkom specifikacijom v1.16, a u XSD shemama ga još nema
     fiskalizacija_greska: {
         type: "string",
-        enumeration: ["S001", "S002", "S003", "S004", "S005", "S006", "S007", "S008", "S011", "S012"]
+        enumeration: ["S001", "S002", "S003", "S004", "S005", "S006", "S007", "S008", "S011", "S012", "S013"]
     },
     izvjestavanje_greska: {
         type: "string",
-        enumeration: ["S001", "S002", "S003", "S004", "S005", "S006", "S007", "S008", "S009", "S010", "S011", "S012"]
+        enumeration: ["S001", "S002", "S003", "S004", "S005", "S006", "S007", "S008", "S009", "S010", "S011", "S012", "S013"]
     },
     // Fiskalizacija 1 (CIS, f73 shema)
     f1_uuid: {
