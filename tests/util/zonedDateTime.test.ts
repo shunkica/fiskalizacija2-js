@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseLocalISO, toZagrebWallTime } from "../../src/util/zonedDateTime";
-import { toF1DateTimeString } from "../../src/util/time";
+import { getCurrentDateTimeString, toDateTimeString, toF1DateTimeString } from "../../src/util/time";
 import { assertRestriction } from "../../src/constants/restrictions";
 
 describe("toZagrebWallTime", () => {
@@ -86,6 +86,35 @@ describe("toF1DateTimeString", () => {
 
     it("should keep the luxon output for an invalid date", () => {
         expect(toF1DateTimeString(new Date(NaN))).toBe("Invalid DateTime");
+    });
+});
+
+describe("toDateTimeString", () => {
+    it("should format in Croatian local time with 4 fraction digits", () => {
+        expect(toDateTimeString(new Date(Date.UTC(2026, 6, 15, 8, 20, 30, 123)))).toBe("2026-07-15T10:20:30.1230");
+        expect(toDateTimeString(new Date(Date.UTC(2025, 11, 31, 23, 0, 0, 0)))).toBe("2026-01-01T00:00:00.0000");
+    });
+
+    it("should pad milliseconds on the left", () => {
+        expect(toDateTimeString(new Date(Date.UTC(2026, 0, 2, 9, 30, 5, 5)))).toBe("2026-01-02T10:30:05.0050");
+        expect(toDateTimeString(new Date(Date.UTC(2026, 0, 2, 9, 30, 5, 50)))).toBe("2026-01-02T10:30:05.0500");
+        expect(toDateTimeString(new Date(Date.UTC(2026, 0, 2, 9, 30, 5, 999)))).toBe("2026-01-02T10:30:05.9990");
+    });
+
+    it("should throw for an invalid date", () => {
+        expect(() => toDateTimeString(new Date(NaN))).toThrow(RangeError);
+    });
+});
+
+describe("getCurrentDateTimeString", () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it("should use Croatian local time regardless of the server time zone", () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(Date.UTC(2026, 6, 15, 22, 30, 0, 7)));
+        expect(getCurrentDateTimeString()).toBe("2026-07-16T00:30:00.0070");
     });
 });
 

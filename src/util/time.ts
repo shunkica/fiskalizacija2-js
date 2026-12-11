@@ -26,19 +26,22 @@ export function getCurrentF1DateTimeString(): string {
     return toF1DateTimeString(new Date());
 }
 
-export function getCurrentDateTimeString() {
-    const now = new Date();
+/**
+ * Formatira datum u format yyyy-MM-ddTHH:mm:ss.ffff (hrvatsko lokalno vrijeme, 4 decimale sekunde)
+ * @throws RangeError ako datum nije valjan
+ */
+export function toDateTimeString(date: Date): string {
+    const t = toZagrebWallTime(date);
+    if (!t) {
+        throw new RangeError("Neispravan datum");
+    }
+    // 4. decimala sekunde (desetinke milisekunde) je uvijek 0
+    return `${padStart(t.year, 4)}-${padStart(t.month)}-${padStart(t.day)}T${formatTime(t)}.${padStart(t.millisecond, 3)}0`;
+}
 
-    const pad = (number: number, length = 2) => String(number).padStart(length, "0");
-    const padMilliseconds = (ms: number) => String(ms).padEnd(4, "0");
-
-    const year = now.getFullYear();
-    const month = pad(now.getMonth() + 1);
-    const day = pad(now.getDate());
-    const hours = pad(now.getHours());
-    const minutes = pad(now.getMinutes());
-    const seconds = pad(now.getSeconds());
-    const milliseconds = padMilliseconds(now.getMilliseconds());
-
-    return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}.${milliseconds}`;
+/**
+ * Trenutni datum i vrijeme u formatu yyyy-MM-ddTHH:mm:ss.ffff (hrvatsko lokalno vrijeme)
+ */
+export function getCurrentDateTimeString(): string {
+    return toDateTimeString(new Date());
 }
