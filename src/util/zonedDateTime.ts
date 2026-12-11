@@ -35,11 +35,12 @@ export interface WallTime {
 let zagrebDtf: Intl.DateTimeFormat | undefined;
 
 /**
- * Lokalno vrijeme u Hrvatskoj (Europe/Zagreb) u trenutku zadanom JS Date objektom, ili null ako datum nije valjan.
+ * Lokalno vrijeme u Hrvatskoj (Europe/Zagreb) u trenutku zadanom JS Date objektom.
+ * @throws RangeError ako datum nije valjan
  */
-export function toZagrebWallTime(date: Date): WallTime | null {
+export function toZagrebWallTime(date: Date): WallTime {
     if (isNaN(date.getTime())) {
-        return null;
+        throw new RangeError("Neispravan datum");
     }
     zagrebDtf ??= new Intl.DateTimeFormat("en-US", {
         hour12: false,

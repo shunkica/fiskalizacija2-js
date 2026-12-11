@@ -10,12 +10,10 @@ function formatTime(t: WallTime): string {
 
 /**
  * Formatira datum u Fiskalizacija 1 format dd.MM.yyyyTHH:mm:ss (hrvatsko lokalno vrijeme)
+ * @throws RangeError ako datum nije valjan
  */
 export function toF1DateTimeString(date: Date): string {
     const t = toZagrebWallTime(date);
-    if (!t) {
-        return "Invalid DateTime";
-    }
     return `${padStart(t.day)}.${padStart(t.month)}.${padStart(t.year, 4)}T${formatTime(t)}`;
 }
 
@@ -32,9 +30,6 @@ export function getCurrentF1DateTimeString(): string {
  */
 export function toDateTimeString(date: Date): string {
     const t = toZagrebWallTime(date);
-    if (!t) {
-        throw new RangeError("Neispravan datum");
-    }
     // 4. decimala sekunde (desetinke milisekunde) je uvijek 0
     return `${padStart(t.year, 4)}-${padStart(t.month)}-${padStart(t.day)}T${formatTime(t)}.${padStart(t.millisecond, 3)}0`;
 }

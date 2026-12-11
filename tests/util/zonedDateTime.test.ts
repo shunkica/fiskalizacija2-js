@@ -17,8 +17,8 @@ describe("toZagrebWallTime", () => {
         expect(toZagrebWallTime(new Date(Date.UTC(2026, 6, 15, 12)))).toMatchObject({ hour: 14 });
     });
 
-    it("should return null for an invalid date", () => {
-        expect(toZagrebWallTime(new Date(NaN))).toBeNull();
+    it("should throw for an invalid date", () => {
+        expect(() => toZagrebWallTime(new Date(NaN))).toThrow(RangeError);
     });
 });
 
@@ -84,8 +84,8 @@ describe("toF1DateTimeString", () => {
         expect(toF1DateTimeString(new Date(Date.UTC(2026, 9, 25, 1, 30, 0)))).toBe("25.10.2026T02:30:00");
     });
 
-    it("should keep the luxon output for an invalid date", () => {
-        expect(toF1DateTimeString(new Date(NaN))).toBe("Invalid DateTime");
+    it("should throw for an invalid date", () => {
+        expect(() => toF1DateTimeString(new Date(NaN))).toThrow(RangeError);
     });
 });
 
