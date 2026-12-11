@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import * as fs from "node:fs";
 import {
     Fiskalizacija1Client,
     Fiskalizacija1ServiceURL,
@@ -10,21 +9,11 @@ import {
     getF1RacunZahtjev
 } from "../../src";
 import { XmlTestProvider } from "../fixtures/XmlTestProvider";
+import { loadTestCertificate } from "./certificate";
+
+const { privateKey, publicCert, oib } = loadTestCertificate();
 
 describe("Fiskalizacija1Client Test Environment", () => {
-    if (!process.env.PRIVATE_KEY_FILE || !fs.existsSync(process.env.PRIVATE_KEY_FILE)) {
-        throw new Error("Private key file not found. Set PRIVATE_KEY_FILE environment variable.");
-    }
-    const privateKey = fs.readFileSync(process.env.PRIVATE_KEY_FILE, "utf-8");
-    if (!process.env.PUBLIC_KEY_FILE || !fs.existsSync(process.env.PUBLIC_KEY_FILE)) {
-        throw new Error("Public certificate file not found. Set PUBLIC_KEY_FILE environment variable.");
-    }
-    const publicCert = fs.readFileSync(process.env.PUBLIC_KEY_FILE, "utf-8");
-    if (!process.env.OIB || !process.env.OIB.match(/^\d{11}$/)) {
-        throw new Error("OIB environment variable is not set or invalid. It should be an 11-digit number.");
-    }
-    const oib = process.env.OIB;
-
     let client: Fiskalizacija1Client;
 
     beforeEach(() => {
