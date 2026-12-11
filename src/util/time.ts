@@ -1,10 +1,22 @@
-import { DateTime } from "luxon";
+import { toZagrebWallTime, type WallTime } from "./zonedDateTime";
+
+function padStart(n: number, length = 2): string {
+    return n < 0 ? "-" + String(-n).padStart(length, "0") : String(n).padStart(length, "0");
+}
+
+function formatTime(t: WallTime): string {
+    return `${padStart(t.hour)}:${padStart(t.minute)}:${padStart(t.second)}`;
+}
 
 /**
  * Formatira datum u Fiskalizacija 1 format dd.MM.yyyyTHH:mm:ss (hrvatsko lokalno vrijeme)
  */
 export function toF1DateTimeString(date: Date): string {
-    return DateTime.fromJSDate(date).setZone("Europe/Zagreb").toFormat("dd.MM.yyyy'T'HH:mm:ss");
+    const t = toZagrebWallTime(date);
+    if (!t) {
+        return "Invalid DateTime";
+    }
+    return `${padStart(t.day)}.${padStart(t.month)}.${padStart(t.year, 4)}T${formatTime(t)}`;
 }
 
 /**

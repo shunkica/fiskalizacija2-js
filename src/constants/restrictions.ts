@@ -1,13 +1,15 @@
 import { ValidationError } from "../util/error";
-import { DateTime } from "luxon";
+import { parseLocalISO } from "../util/zonedDateTime";
 
 export type ValidatorFunction = (value: string, restriction: RestrictionType) => void;
 
 export type DateRestrictionType = {
     type: "date";
     regex?: RegExp;
-    minInclusive?: DateTime;
-    maxInclusive?: DateTime;
+    /** Najraniji dozvoljeni datum (yyyy-MM-dd), uključivo */
+    minInclusive?: string;
+    /** Najkasniji dozvoljeni datum (yyyy-MM-dd), uključivo */
+    maxInclusive?: string;
     validator?: ValidatorFunction;
 };
 
@@ -42,8 +44,8 @@ export const RESTRICTIONS: { [key: string]: RestrictionType } = {
     datumVrijemeSlanja: {
         type: "date",
         regex: /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{4}$/,
-        minInclusive: DateTime.fromISO("2026-01-01T00:00:00.0000", { zone: "Europe/Zagreb" }),
-        maxInclusive: DateTime.fromISO("2100-01-01T00:00:00.0000", { zone: "Europe/Zagreb" })
+        minInclusive: "2026-01-01",
+        maxInclusive: "2100-01-01"
     },
     fiskalizacija_vrstaERacuna: {
         type: "string",
@@ -56,13 +58,13 @@ export const RESTRICTIONS: { [key: string]: RestrictionType } = {
     datum: {
         type: "date",
         regex: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
-        maxInclusive: DateTime.fromISO("2100-01-01", { zone: "Europe/Zagreb" })
+        maxInclusive: "2100-01-01"
     },
     datumIzdavanja: {
         type: "date",
         regex: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
-        minInclusive: DateTime.fromISO("2026-01-01", { zone: "Europe/Zagreb" }),
-        maxInclusive: DateTime.fromISO("2100-01-01", { zone: "Europe/Zagreb" })
+        minInclusive: "2026-01-01",
+        maxInclusive: "2100-01-01"
     },
     razlogOdbijanja: {
         type: "string",
@@ -711,24 +713,19 @@ export function assertRestriction(value: string, restrictionName: RestrictionNam
             }
         }
     } else if (restriction.type === "date") {
-        const dateValue = DateTime.fromISO(value, { zone: "Europe/Zagreb" });
+        // vrijednosti su bez vremenske zone (hrvatsko lokalno vrijeme) pa se uspoređuju kao lokalno vrijeme
+        const dateValue = parseLocalISO(value);
 
-        if (!dateValue.isValid) {
+        if (dateValue === null) {
             throw new ValidationError(`[${restrictionName}] Vrijednost nije valjan datum`, value);
         }
 
-        if (restriction.minInclusive && dateValue < restriction.minInclusive) {
-            throw new ValidationError(
-                `[${restrictionName}] Datum je prije minimalnog dozvoljenog datuma ${restriction.minInclusive.toISODate()}`,
-                value
-            );
+        if (restriction.minInclusive && dateValue < parseLocalISO(restriction.minInclusive)!) {
+            throw new ValidationError(`[${restrictionName}] Datum je prije minimalnog dozvoljenog datuma ${restriction.minInclusive}`, value);
         }
 
-        if (restriction.maxInclusive && dateValue > restriction.maxInclusive) {
-            throw new ValidationError(
-                `[${restrictionName}] Datum je nakon maksimalnog dozvoljenog datuma ${restriction.maxInclusive.toISODate()}`,
-                value
-            );
+        if (restriction.maxInclusive && dateValue > parseLocalISO(restriction.maxInclusive)!) {
+            throw new ValidationError(`[${restrictionName}] Datum je nakon maksimalnog dozvoljenog datuma ${restriction.maxInclusive}`, value);
         }
     }
 }
