@@ -5,6 +5,7 @@ import {
     getF1DohvatiRadnoVrijemeZahtjev,
     getF1NapojnicaZahtjev,
     getF1PromijeniNacPlacZahtjev,
+    getF1PromijeniPodatkeRacunaZahtjev,
     getF1ProvjeraZahtjev,
     getF1RacunZahtjev
 } from "../../src";
@@ -77,6 +78,45 @@ describe("Fiskalizacija1Client Test Environment", () => {
             );
             expect(response.error).toBeUndefined();
             expect(response.success, JSON.stringify(response.resObject, null, 2)).toBe(true);
+        });
+    });
+
+    // B2B račun: kupcu se šalje OIB u OibPrimateljaRacuna (od 01.01.2026. obavezno za B2B plaćeno gotovinom
+    // ili karticom). Kao OIB kupca koristi se OIB demo certifikata jer je sigurno valjan.
+    const b2bRacun = { ...XmlTestProvider.mockF1RacunZahtjev(oib).Racun, NacinPlac: "K", OibPrimateljaRacuna: oib };
+
+    describe("B2B RacunZahtjev (OibPrimateljaRacuna)", () => {
+        it("should submit a B2B racun and get a JIR", async () => {
+            const response = await client.racun(getF1RacunZahtjev(b2bRacun));
+            expect(response.error).toBeUndefined();
+            expect(response.success, JSON.stringify(response.resObject, null, 2)).toBe(true);
+            expect(response.resObject!.Jir).toMatch(/^[a-f0-9-]{36}$/);
+            b2bRacun.ZastKod = response.reqObject!.Racun.ZastKod;
+        });
+
+        it("should verify the fiscalized B2B racun", async () => {
+            const response = await client.provjera(getF1ProvjeraZahtjev(b2bRacun));
+            expect(response.error).toBeUndefined();
+            expect(response.success, JSON.stringify(response.resObject, null, 2)).toBe(true);
+        });
+
+        it("should change the payment method and keep OibPrimateljaRacuna", async () => {
+            const response = await client.promijeniPodatkeRacuna(
+                getF1PromijeniPodatkeRacunaZahtjev({ ...b2bRacun, PromijenjeniNacinPlac: "G", PromijenjeniOibPrimateljaRacuna: oib })
+            );
+            expect(response.error).toBeUndefined();
+            expect(response.success, JSON.stringify(response.resObject, null, 2)).toBe(true);
+            expect(response.resObject!.PorukaOdgovora).toBeDefined();
+        });
+
+        it("should reject OibPrimateljaRacuna with payment method T (restrictive error 181)", async () => {
+            const response = await client.racun(
+                getF1RacunZahtjev({ ...XmlTestProvider.mockF1RacunZahtjev(oib).Racun, NacinPlac: "T", OibPrimateljaRacuna: oib })
+            );
+            expect(response.error).toBeUndefined();
+            expect(response.success, JSON.stringify(response.resObject, null, 2)).toBe(false);
+            expect(response.resObject?.Jir).toBeUndefined();
+            expect(response.resObject?.Greske).toEqual([{ SifraGreske: "s013", PorukaGreske: expect.stringContaining("181") }]);
         });
     });
 

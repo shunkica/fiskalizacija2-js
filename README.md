@@ -2,7 +2,7 @@
 
 Node.js library za fiskalizaciju 2.0 omogućava jednostavno slanje zahtjeva za evidenciju eRačuna i eIzvještavanje.
 
-Podržana je i B2C fiskalizacija računa u krajnjoj potrošnji (Fiskalizacija 1, CIS servis) putem klase [`Fiskalizacija1Client`](#fiskalizacija-1-b2c-fiskalizacija-računa).
+Podržana je i fiskalizacija računa (Fiskalizacija 1, CIS servis), za B2C i B2B račune, putem klase [`Fiskalizacija1Client`](#fiskalizacija-1-b2c-i-b2b-fiskalizacija-računa).
 
 ## Instalacija
 
@@ -192,11 +192,12 @@ if (result.success) {
 }
 ```
 
-## Fiskalizacija 1 (B2C fiskalizacija računa)
+## Fiskalizacija 1 (B2C i B2B fiskalizacija računa)
 
-Za fiskalizaciju računa u krajnjoj potrošnji (CIS servis, f73 shema, tehnička specifikacija v2.7) koristi se
-klasa `Fiskalizacija1Client`. Prima isti objekt konfiguracije kao `FiskalizacijaClient` (default CA bundle se
-određuje prema URL-u servisa: za `Fiskalizacija1ServiceURL.test` koristi se Fina Demo CA).
+Za fiskalizaciju računa (CIS servis, f73 shema, tehnička specifikacija v2.7), kako u krajnjoj potrošnji (B2C)
+tako i između poslovnih subjekata (B2B), koristi se klasa `Fiskalizacija1Client`. Prima isti objekt
+konfiguracije kao `FiskalizacijaClient` (default CA bundle se određuje prema URL-u servisa: za
+`Fiskalizacija1ServiceURL.test` koristi se Fina Demo CA).
 
 Poruke zahtjeva se potpisuju metodom RSA-SHA256 sukladno v2.7 specifikacije (RSA-SHA1 testna okolina
 odbija od 01.07.2026., a produkcijska od 01.01.2027.).
@@ -222,6 +223,10 @@ Za svaku metodu postoji i pomoćna funkcija za kreiranje zahtjeva s generiranim 
 
 Poslovne validacije (npr. restriktivne greške 176-184) se ne provode na klijentu - servis ih vraća kroz
 `resObject.Greske` (odnosno `resObject.PoslovniProstoriOdgovor[].Greske` za prijavu po poslovnicama).
+
+Kod B2B računa OIB kupca šalje se u polju `OibPrimateljaRacuna` računa. Od 01.01.2026. obavezan je za B2B
+transakcije plaćene gotovinom ili karticom, a ne može se koristiti s načinom plaćanja `T`. Pogrešno poslan OIB
+primatelja može se ispraviti ili obrisati metodom `promijeniPodatkeRacuna` (isti dan do ponoći).
 
 Prodaja putem samoposlužnih uređaja fiskalizira se istom `racun` metodom (dozvoljeni načini plaćanja su
 G, K i O), sukladno poglavlju 2.2 tehničke specifikacije.
@@ -255,6 +260,8 @@ const racun: IF1Racun = {
     IznosUkupno: "125.00",
     // G - gotovina, K - kartice, T - transakcijski račun, O - ostalo
     NacinPlac: "G",
+    // OIB kupca, samo za B2B račune (obavezan kod plaćanja gotovinom ili karticom)
+    OibPrimateljaRacuna: "98765432106",
     OibOper: "12345678903",
     NakDost: false
 };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { XmlElement } from "libxml2-wasm";
+import type { IF1RacunZahtjev } from "../../src/types/xml/fiskalizacija1";
 import { XmlDocument } from "libxml2-wasm";
 import {
     F1DohvatiRadnoVrijemeOdgovor,
@@ -121,6 +122,65 @@ describe("F1 ostali zahtjevi", () => {
         const xml = zahtjev.toXmlString();
         expect(xml).toContain("<f73:Napojnica><f73:iznosNapojnice>5.00</f73:iznosNapojnice>");
         roundTrip(zahtjev, F1NapojnicaZahtjev.fromXml);
+    });
+});
+
+describe("F1 B2B račun (OibPrimateljaRacuna)", () => {
+    const OIB_PRIMATELJA = "98765432106";
+
+    function b2bRacunZahtjev(): IF1RacunZahtjev {
+        const data = XmlTestProvider.mockF1RacunZahtjev(OIB, ZAST_KOD);
+        data.Racun.NacinPlac = "K";
+        data.Racun.OibPrimateljaRacuna = OIB_PRIMATELJA;
+        return data;
+    }
+
+    function promijeniPodatkeZahtjev(): F1PromijeniPodatkeRacunaZahtjev {
+        const base = b2bRacunZahtjev();
+        return new F1PromijeniPodatkeRacunaZahtjev({
+            ...base,
+            Racun: { ...base.Racun, PromijenjeniNacinPlac: "G", PromijenjeniOibPrimateljaRacuna: OIB }
+        });
+    }
+
+    it("should serialize OibPrimateljaRacuna as the last element of Racun", () => {
+        const xml = new F1RacunZahtjev(b2bRacunZahtjev()).toXmlString();
+        expect(xml).toContain(`<f73:NakDost>false</f73:NakDost><f73:OibPrimateljaRacuna>${OIB_PRIMATELJA}</f73:OibPrimateljaRacuna></f73:Racun>`);
+    });
+
+    it("should not serialize OibPrimateljaRacuna for a B2C racun", () => {
+        const xml = new F1RacunZahtjev(XmlTestProvider.mockF1RacunZahtjev(OIB, ZAST_KOD)).toXmlString();
+        expect(xml).not.toContain("OibPrimateljaRacuna");
+        expect(F1RacunZahtjev.fromXml(xml).Racun.OibPrimateljaRacuna).toBeUndefined();
+    });
+
+    it("should parse OibPrimateljaRacuna back", () => {
+        const parsed = F1RacunZahtjev.fromXml(new F1RacunZahtjev(b2bRacunZahtjev()).toXmlString());
+        expect(parsed.Racun.OibPrimateljaRacuna).toBe(OIB_PRIMATELJA);
+    });
+
+    it.each(["", "9876543210", "987654321060", "9876543210A"])("should reject invalid OibPrimateljaRacuna '%s' when parsing", value => {
+        const xml = new F1RacunZahtjev(b2bRacunZahtjev()).toXmlString().replace(`>${OIB_PRIMATELJA}<`, `>${value}<`);
+        expect(() => F1RacunZahtjev.fromXml(xml)).toThrow(ValidationError);
+    });
+
+    it("F1PromijeniPodatkeRacunaZahtjev should round-trip with a corrected PromijenjeniOibPrimateljaRacuna", () => {
+        const zahtjev = promijeniPodatkeZahtjev();
+        const xml = zahtjev.toXmlString();
+        expect(xml).toContain(
+            `<f73:OibPrimateljaRacuna>${OIB_PRIMATELJA}</f73:OibPrimateljaRacuna>` +
+                "<f73:PromijenjeniNacinPlac>G</f73:PromijenjeniNacinPlac>" +
+                `<f73:PromijenjeniOibPrimateljaRacuna>${OIB}</f73:PromijenjeniOibPrimateljaRacuna></f73:Racun>`
+        );
+        const parsed = roundTrip(zahtjev, F1PromijeniPodatkeRacunaZahtjev.fromXml);
+        expect(parsed.Racun.PromijenjeniOibPrimateljaRacuna).toBe(OIB);
+    });
+
+    it.each(["9876543210", "987654321060", "9876543210A"])("should reject invalid PromijenjeniOibPrimateljaRacuna '%s' when parsing", value => {
+        const xml = promijeniPodatkeZahtjev()
+            .toXmlString()
+            .replace(`<f73:PromijenjeniOibPrimateljaRacuna>${OIB}<`, `<f73:PromijenjeniOibPrimateljaRacuna>${value}<`);
+        expect(() => F1PromijeniPodatkeRacunaZahtjev.fromXml(xml)).toThrow(ValidationError);
     });
 });
 
